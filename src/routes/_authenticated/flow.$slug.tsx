@@ -34,6 +34,100 @@ function interpolate(prompt: string, responses: Record<string, string>) {
   return prompt.replace(/\{(\w+)\}/g, (_, key) => responses[key] ?? "");
 }
 
+/**
+ * Templates authored outside the app use varying field names.
+ * Normalize any reasonable shape into the Question shape the runner expects.
+ */
+function normalizeQuestions(raw: unknown): Question[] {
+  let list: unknown = raw;
+  if (typeof list === "string") {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      return [];
+    }
+  }
+  if (list && !Array.isArray(list) && typeof list === "object") {
+    const obj = list as Record<string, unknown>;
+    list = obj.questions ?? obj.items ?? obj.steps ?? obj.prompts ?? [];
+  }
+  if (!Array.isArray(list)) return [];
+
+  return list
+    .map((entry, i): Question | null => {
+      if (typeof entry === "string") {
+        return { id: `q${i + 1}`, type: "textarea", prompt: entry };
+      }
+      if (!entry || typeof entry !== "object") return null;
+      const o = entry as Record<string, unknown>;
+
+      const str = (...keys: string[]) => {
+        for (const k of keys) {
+          const v = o[k];
+          if (typeof v === "string" && v.trim()) return v;
+        }
+        return undefined;
+      };
+
+      const prompt = str("prompt", "question", "text", "label", "title", "body");
+      if (!prompt) return null;
+
+      const id = str("id", "key", "slug", "name", "field") ?? `q${i + 1}`;
+
+      const rawOptions = o.options ?? o.choices ?? o.values;
+      const options = Array.isArray(rawOptions)
+        ? rawOptions
+            .map((op) =>
+              typeof op === "string"
+                ? op
+                : op && typeof op === "object"
+                  ? ((op as Record<string, unknown>).label as string) ??
+                    ((op as Record<string, unknown>).value as string)
+                  : undefined,
+            )
+            .filter((op): op is string => typeof op === "string" && op.length > 0)
+        : undefined;
+
+      const rawType = (str("type", "input_type", "inputType", "kind", "field_type") ?? "")
+        .toLowerCase()
+        .trim();
+      let type: Question["type"] = "textarea";
+      if (options && options.length > 0) type = "select";
+      else if (["text", "string", "short", "short_text", "input", "single_line"].includes(rawType))
+        type = "text";
+      else if (["select", "choice", "options", "radio", "dropdown", "multiple_choice"].includes(rawType))
+        type = "select";
+
+      const required =
+        typeof o.required === "boolean"
+          ? o.required
+          : typeof o.is_required === "boolean"
+            ? (o.is_required as boolean)
+            : undefined;
+
+      const showIfRaw = (o.show_if ?? o.showIf) as
+        | { question_id?: string; questionId?: string; not_empty?: boolean }
+        | undefined;
+      const show_if =
+        showIfRaw && (showIfRaw.question_id || showIfRaw.questionId)
+          ? {
+              question_id: (showIfRaw.question_id ?? showIfRaw.questionId)!,
+              not_empty: showIfRaw.not_empty,
+            }
+          : undefined;
+
+      return {
+        id,
+        type,
+        prompt,
+        ...(required !== undefined ? { required } : {}),
+        ...(options ? { options } : {}),
+        ...(show_if ? { show_if } : {}),
+      };
+    })
+    .filter((q): q is Question => q !== null);
+}
+
 function FlowRunner() {
   const { slug } = Route.useParams();
   const navigate = useNavigate();
@@ -72,7 +166,15 @@ function FlowRunner() {
         navigate({ to: "/home" });
         return;
       }
-      const t = tpl as unknown as Template;
+      const t = {
+        ...(tpl as unknown as Template),
+        questions_json: normalizeQuestions((tpl as { questions_json: unknown }).questions_json),
+      } as Template;
+      if (t.questions_json.length === 0) {
+        toast.error("This flow has no questions yet");
+        navigate({ to: "/home" });
+        return;
+      }
       setTemplate(t);
 
       const { data: existing } = await supabase
