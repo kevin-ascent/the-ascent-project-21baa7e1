@@ -166,7 +166,15 @@ function FlowRunner() {
         navigate({ to: "/home" });
         return;
       }
-      const t = tpl as unknown as Template;
+      const t = {
+        ...(tpl as unknown as Template),
+        questions_json: normalizeQuestions((tpl as { questions_json: unknown }).questions_json),
+      } as Template;
+      if (t.questions_json.length === 0) {
+        toast.error("This flow has no questions yet");
+        navigate({ to: "/home" });
+        return;
+      }
       setTemplate(t);
 
       const { data: existing } = await supabase
