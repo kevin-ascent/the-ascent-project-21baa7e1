@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { invokeFunction } from "@/lib/invoke-function";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -256,10 +257,7 @@ function FlowRunner() {
     if (!sessionId) return;
     setFinishing(true);
     try {
-      const { error } = await supabase.functions.invoke("analyze-flow", {
-        body: { sessionId },
-      });
-      if (error) throw error;
+      await invokeFunction("analyze-flow", { sessionId });
       navigate({ to: "/session/$id", params: { id: sessionId } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Reflection failed");
@@ -272,14 +270,15 @@ function FlowRunner() {
     setVerseLoading(true);
     setVerseError(null);
     try {
-      const { data, error } = await supabase.functions.invoke("fetch-verse", {
-        body: { sessionId },
-      });
-      if (error) throw error;
+      const data = await invokeFunction<{
+        reference: string;
+        text: string;
+        translation: string;
+      }>("fetch-verse", { sessionId });
       if (!data || typeof data !== "object" || !("text" in data)) {
         throw new Error("No verse returned");
       }
-      setVerse(data as { reference: string; text: string; translation: string });
+      setVerse(data);
     } catch (err) {
       setVerseError(err instanceof Error ? err.message : "Could not load verse");
     } finally {

@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { invokeFunction } from "@/lib/invoke-function";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Mountain, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -68,11 +69,13 @@ function SessionResults() {
       // and never got repaired. Now anything that isn't valid triggers a repair call.)
       const sc = row.ai_analysis_json?.scripture_connection;
       if (row.ai_analysis_json && !isValidScriptureConnection(sc)) {
-        const { data: refreshed } = await supabase.functions.invoke("analyze-flow", {
-          body: { sessionId: id },
-        });
-        if (refreshed && typeof refreshed === "object" && "scripture_connection" in refreshed) {
-          setSession({ ...row, ai_analysis_json: refreshed as Analysis });
+        try {
+          const refreshed = await invokeFunction<Analysis>("analyze-flow", { sessionId: id });
+          if (refreshed && typeof refreshed === "object" && "scripture_connection" in refreshed) {
+            setSession({ ...row, ai_analysis_json: refreshed });
+          }
+        } catch (err) {
+          console.error("[session] scripture backfill failed", err);
         }
       }
     })();
