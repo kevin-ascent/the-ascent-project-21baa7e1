@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { invokeFunction } from "@/lib/invoke-function";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Mountain, Sparkles } from "lucide-react";
 import { toast } from "sonner";
