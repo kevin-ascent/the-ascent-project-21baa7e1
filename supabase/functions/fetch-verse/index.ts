@@ -65,6 +65,11 @@ serve(async (req) => {
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
 
   try {
+    console.info("[fetch-verse] request reached function", {
+      method: req.method,
+      hasAuthorizationHeader: Boolean(req.headers.get("Authorization")),
+    });
+
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) return jsonResponse({ error: "Unauthorized" }, 401);
 
@@ -82,7 +87,13 @@ serve(async (req) => {
     });
 
     const { data: userData, error: userErr } = await supabase.auth.getUser();
-    if (userErr || !userData.user) return jsonResponse({ error: "Unauthorized" }, 401);
+    if (userErr || !userData.user) {
+      console.error("[fetch-verse] user token validation failed", {
+        message: userErr?.message ?? "No user returned",
+      });
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+    console.info("[fetch-verse] user token validated");
 
     const { data: session, error: sessionErr } = await supabase
       .from("flow_sessions")
@@ -162,10 +173,27 @@ serve(async (req) => {
     if (!nltKey) return jsonResponse({ error: "NLT_API_KEY missing" }, 500);
 
     const nltUrl = `https://api.nlt.to/api/passages?ref=${encodeURIComponent(picked.reference)}&version=NLT&key=${encodeURIComponent(nltKey)}`;
-    const nltRes = await fetch(nltUrl);
+    console.info("[fetch-verse] requesting NLT", {
+      method: "GET",
+      endpoint: "https://api.nlt.to/api/passages",
+      reference: picked.reference,
+      version: "NLT",
+      authentication: "key query parameter",
+      keyPresent: true,
+      keyLength: nltKey.length,
+    });
+    const nltRes = await fetch(nltUrl, {
+      method: "GET",
+      headers: { Accept: "text/html, text/plain;q=0.9, */*;q=0.8" },
+    });
     if (!nltRes.ok) {
-      const t = await nltRes.text();
-      console.error("NLT error", nltRes.status, t);
+      const upstreamBody = await nltRes.text();
+      console.error("[fetch-verse] NLT upstream error", {
+        status: nltRes.status,
+        statusText: nltRes.statusText,
+        contentType: nltRes.headers.get("content-type"),
+        body: upstreamBody.slice(0, 4000),
+      });
       return jsonResponse({ error: "Could not fetch verse text" }, 502);
     }
     const html = await nltRes.text();
