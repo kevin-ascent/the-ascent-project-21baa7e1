@@ -5,6 +5,7 @@ import { invokeFunction } from "@/lib/invoke-function";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Mountain, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { FlowIcon } from "@/lib/flow-icon";
 export const Route = createFileRoute("/_authenticated/session/$id")({
   head: () => ({ meta: [{ title: "Reflection — The Ascent" }] }),
   component: SessionResults,
@@ -118,7 +119,7 @@ function SessionResults() {
           <ArrowLeft className="h-4 w-4" /> Home
         </Link>
         <span className="text-xs text-muted-foreground">
-          {session.flow_templates?.icon} {session.flow_templates?.name}
+          <FlowIcon name={session.flow_templates?.icon} className="mr-1 inline h-4 w-4 align-[-2px]" />{session.flow_templates?.name}
         </span>
       </header>
       <main className="max-w-2xl mx-auto px-6 pb-20">

@@ -162,7 +162,7 @@ function Home() {
                   >
                     <div className="min-w-0">
                       <p className="text-sm truncate">
-                        <span className="mr-2">{s.flow_templates?.icon}</span>
+                        <FlowIcon name={s.flow_templates?.icon} className="mr-2 inline h-4 w-4 align-[-2px]" />
                         {s.title || s.flow_templates?.name}
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">

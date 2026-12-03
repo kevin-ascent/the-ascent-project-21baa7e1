@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Mountain, ArrowLeft, BookOpen } from "lucide-react";
 import { toast } from "sonner";
+import { FlowIcon } from "@/lib/flow-icon";
 
 export const Route = createFileRoute("/_authenticated/flow/$slug")({
   head: () => ({ meta: [{ title: "Reflect — The Ascent" }] }),
@@ -329,7 +330,7 @@ function FlowRunner() {
             <ArrowLeft className="h-4 w-4" /> Back
           </button>
           <span className="text-xs text-muted-foreground">
-            {template.icon} {template.name} · A verse for you
+            <FlowIcon name={template.icon} className="mr-1 inline h-4 w-4 align-[-2px]" />{template.name} · A verse for you
           </span>
         </header>
 
@@ -399,7 +400,7 @@ function FlowRunner() {
           <ArrowLeft className="h-4 w-4" /> Home
         </Link>
         <span className="text-xs text-muted-foreground">
-          {template.icon} {template.name} · {safeIndex + 1} / {visibleQuestions.length}
+          <FlowIcon name={template.icon} className="mr-1 inline h-4 w-4 align-[-2px]" />{template.name} · {safeIndex + 1} / {visibleQuestions.length}
         </span>
       </header>
 
