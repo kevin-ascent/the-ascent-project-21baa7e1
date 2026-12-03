@@ -20,6 +20,7 @@ type Analysis = {
   themes: string[];
   reflective_question: string;
   suggested_action: string;
+  _fallback?: boolean;
 };
 type SessionRow = {
   id: string;
@@ -28,7 +29,7 @@ type SessionRow = {
   ai_analysis_json: Analysis | null;
   status: string;
   completed_at: string | null;
-  flow_templates: { name: string; icon: string | null; questions_json: { id: string; prompt: string }[] } | null;
+  flow_templates: { name: string; icon: string | null; questions_json: { id?: string; order?: number; prompt: string }[] } | null;
 };
 // The AI's scripture pick isn't schema-guaranteed to come back as a clean object —
 // it can arrive as a raw/garbled string (e.g. a broken tool-call fragment) or as an
@@ -43,11 +44,31 @@ function isValidScriptureConnection(sc: unknown): sc is ScriptureConnection {
     text.trim().length > 0
   );
 }
+const FALLBACK_HEADLINE = "Thank you for showing up.";
+function isFallbackAnalysis(a: Analysis | null): boolean {
+  return !!a && (a._fallback === true || a.headline === FALLBACK_HEADLINE);
+}
 function SessionResults() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const [session, setSession] = useState<SessionRow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
+  const regenerate = async () => {
+    setRetrying(true);
+    try {
+      const refreshed = await invokeFunction<Analysis>("analyze-flow", { sessionId: id });
+      if (refreshed && typeof refreshed === "object" && "headline" in refreshed) {
+        setSession((prev) => (prev ? { ...prev, ai_analysis_json: refreshed } : prev));
+        if (isFallbackAnalysis(refreshed)) toast.error("Still couldn't generate a reflection. Try again in a moment.");
+      }
+    } catch (err) {
+      console.error("[session] regenerate failed", err);
+      toast.error(err instanceof Error ? err.message : "Could not regenerate reflection");
+    } finally {
+      setRetrying(false);
+    }
+  };
   useEffect(() => {
     (async () => {
       const { data, error } = await supabase
@@ -67,6 +88,10 @@ function SessionResults() {
       // (Previously this only fired when scripture_connection was a well-formed
       // object missing "text" — a raw/garbled string silently skipped this check
       // and never got repaired. Now anything that isn't valid triggers a repair call.)
+      if (isFallbackAnalysis(row.ai_analysis_json)) {
+        await regenerate();
+        return;
+      }
       const sc = row.ai_analysis_json?.scripture_connection;
       if (row.ai_analysis_json && !isValidScriptureConnection(sc)) {
         try {
@@ -104,6 +129,11 @@ function SessionResults() {
             </div>
             <h1 className="font-display text-3xl md:text-4xl leading-tight tracking-tight">{a.headline}</h1>
             <p className="text-lg leading-relaxed text-foreground/90 italic">{a.affirmation}</p>
+            {isFallbackAnalysis(a) && (
+              <Button onClick={regenerate} disabled={retrying} variant="outline">
+                {retrying ? "Trying again…" : "Try again"}
+              </Button>
+            )}
             <section>
               <h2 className="text-xs uppercase tracking-wider text-muted-foreground">Insight</h2>
               <p className="mt-2 text-base leading-relaxed">{a.insight}</p>
@@ -155,10 +185,10 @@ function SessionResults() {
           </summary>
           <div className="mt-4 space-y-4">
             {questions.map((q) => {
-              const ans = session.responses_json?.[q.id];
+              const ans = session.responses_json?.[q.id ?? `q${q.order}`];
               if (!ans) return null;
               return (
-                <div key={q.id}>
+                <div key={q.id ?? `q${q.order}`}>
                   <p className="text-xs text-muted-foreground">{q.prompt}</p>
                   <p className="mt-1 text-sm whitespace-pre-wrap">{ans}</p>
                 </div>

@@ -53,11 +53,20 @@ const FALLBACK = {
   themes: ["presence"],
   reflective_question: "What did writing this surface that you weren't expecting?",
   suggested_action: "Re-read your own answers slowly once before moving on with your day.",
+  _fallback: true,
 };
-type Question = {
-  id: string;
-  prompt: string;
-};
+type Question = { id?: string; order?: number; prompt: string };
+function extractJsonObject(text: string): unknown {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
 type AnthropicResponse = {
   content: Array<{ type: string; input?: unknown; text?: string }>;
 };
@@ -101,7 +110,7 @@ async function fetchVerseText(reference: string): Promise<string | null> {
       return null;
     }
     const html = await res.text();
-    const text = stripHtml(html);
+    const text = stripHtml(html).replace(/^\s*NLT API\s*/i, "").replace(/^[^\n]*?,\s*NLT\b\s*/, "").trim();
     return text || null;
   } catch (err) {
     console.error("NLT fetch error", err);
@@ -230,6 +239,9 @@ serve(async (req) => {
         scripture_connection?: unknown;
         [k: string]: unknown;
       };
+      const isFallback =
+        existing._fallback === true || existing.headline === FALLBACK.headline;
+      if (!isFallback) {
       const { fixed, changed } = await repairScriptureConnection(existing.scripture_connection);
       existing.scripture_connection = fixed;
       if (changed) {
@@ -239,6 +251,7 @@ serve(async (req) => {
           .eq("id", session.id);
       }
       return jsonResponse(existing);
+      }
     }
     const [{ data: template }, { data: profile }] = await Promise.all([
       supabase
@@ -256,7 +269,7 @@ serve(async (req) => {
     const responses = (session.responses_json ?? {}) as Record<string, string>;
     const qaText = questions
       .map((q) => {
-        const answer = responses[q.id];
+        const answer = responses[q.id ?? `q${q.order}`];
         if (!answer || !answer.trim()) return null;
         return `Q: ${q.prompt}\nA: ${answer.trim()}`;
       })
@@ -269,6 +282,7 @@ serve(async (req) => {
       profile?.faith_tradition ? `Faith tradition: ${profile.faith_tradition}.` : "",
       profile?.intention ? `Their stated intention for this practice: ${profile.intention}.` : "",
       template?.ai_analysis_guidance ?? "",
+      "Always call the return_reflection tool exactly once.",
       "Return ONLY a JSON object that matches the provided schema. No prose outside the JSON.",
     ]
       .filter(Boolean)
@@ -288,7 +302,7 @@ serve(async (req) => {
             "content-type": "application/json",
           },
           body: JSON.stringify({
-            model: "claude-sonnet-4-5",
+            model: Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5",
             max_tokens: 2000,
             system: systemPrompt,
             messages: [{ role: "user", content: userPrompt }],
@@ -299,7 +313,7 @@ serve(async (req) => {
                 input_schema: ANALYSIS_SCHEMA,
               },
             ],
-            tool_choice: { type: "tool", name: "return_reflection" },
+            tool_choice: { type: "auto" },
           }),
         });
         if (!anthropicResponse.ok) {
@@ -312,7 +326,7 @@ serve(async (req) => {
             analysis = toolUse.input;
           } else {
             const textBlock = json.content.find((item) => item.type === "text");
-            if (textBlock?.text) analysis = JSON.parse(textBlock.text);
+            if (textBlock?.text) analysis = extractJsonObject(textBlock.text);
           }
         }
       } catch (error) {

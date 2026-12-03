@@ -21,7 +21,19 @@ const VERSE_SCHEMA = {
   },
 };
 
-type Question = { id: string; prompt: string };
+type Question = { id?: string; order?: number; prompt: string };
+
+function extractJsonObject(text: string): unknown {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
 
 type AnthropicResponse = {
   content: Array<{ type: string; input?: unknown; text?: string }>;
@@ -113,7 +125,7 @@ serve(async (req) => {
     const responses = (session.responses_json ?? {}) as Record<string, string>;
     const qaText = questions
       .map((q) => {
-        const a = responses[q.id];
+        const a = responses[q.id ?? `q${q.order}`];
         if (!a || !a.trim()) return null;
         return `Q: ${q.prompt}\nA: ${a.trim()}`;
       })
@@ -128,6 +140,7 @@ serve(async (req) => {
       `You are choosing a single Bible verse that speaks directly to what a person just wrote during a ${template?.name ?? "reflection"}.`,
       "Pick a specific, well-known passage that fits the heart of what they shared — not a generic verse.",
       "Prefer 1-4 verses. Return only the reference and a short reason. Use standard book names.",
+      "Always call the return_verse tool exactly once.",
     ].join("\n");
 
     const userPrompt = `Here is what they wrote:\n\n${qaText}\n\nChoose one passage.`;
@@ -140,7 +153,7 @@ serve(async (req) => {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-5",
+        model: Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5",
         max_tokens: 500,
         system: systemPrompt,
         messages: [{ role: "user", content: userPrompt }],
@@ -151,7 +164,7 @@ serve(async (req) => {
             input_schema: VERSE_SCHEMA,
           },
         ],
-        tool_choice: { type: "tool", name: "return_verse" },
+        tool_choice: { type: "auto" },
       }),
     });
 
@@ -163,7 +176,12 @@ serve(async (req) => {
 
     const claudeJson = (await claudeRes.json()) as AnthropicResponse;
     const toolUse = claudeJson.content.find((c) => c.type === "tool_use");
-    const picked = (toolUse?.input ?? null) as
+    let pickedRaw: unknown = toolUse?.input ?? null;
+    if (!pickedRaw) {
+      const textBlock = claudeJson.content.find((c) => c.type === "text");
+      if (textBlock?.text) pickedRaw = extractJsonObject(textBlock.text);
+    }
+    const picked = pickedRaw as
       | { reference: string; why_it_fits: string }
       | null;
     if (!picked?.reference) return jsonResponse({ error: "No reference returned" }, 502);
@@ -197,7 +215,7 @@ serve(async (req) => {
       return jsonResponse({ error: "Could not fetch verse text" }, 502);
     }
     const html = await nltRes.text();
-    const text = stripHtml(html);
+    const text = stripHtml(html).replace(/^\s*NLT API\s*/i, "").replace(/^[^\n]*?,\s*NLT\b\s*/, "").trim();
     if (!text) return jsonResponse({ error: "Empty verse text" }, 502);
 
     return jsonResponse({
