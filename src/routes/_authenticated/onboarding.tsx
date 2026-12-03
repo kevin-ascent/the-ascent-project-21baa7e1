@@ -61,7 +61,7 @@ function Onboarding() {
   if (checking) return null;
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 py-12 bg-background text-foreground">
+    <div className="min-h-screen flex items-center justify-center px-6 py-12 text-foreground">
       <div className="w-full max-w-lg">
         <h1 className="font-display text-4xl tracking-tight">A few questions to begin</h1>
         <p className="mt-2 text-sm text-muted-foreground">

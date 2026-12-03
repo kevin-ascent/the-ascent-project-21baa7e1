@@ -90,7 +90,7 @@ function Home() {
   const completed = sessions.filter((s) => s.status === "completed");
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="px-6 py-5 flex items-center justify-between max-w-3xl mx-auto">
         <Link to="/home" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <Mountain className="h-4 w-4" /> The Ascent

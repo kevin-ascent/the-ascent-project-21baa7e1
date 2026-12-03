@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Mountain } from "lucide-react";
 import { toast } from "sonner";
+import { MountainBackdrop } from "@/components/mountain-backdrop";
 
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
@@ -56,14 +57,15 @@ function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <div className="min-h-screen flex flex-col text-foreground">
+      <MountainBackdrop />
       <header className="px-6 py-5">
         <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <Mountain className="h-4 w-4" /> The Ascent
         </Link>
       </header>
       <main className="flex-1 flex items-center justify-center px-6 pb-16">
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-sm rounded-2xl border border-border/60 bg-card/60 p-8 backdrop-blur-sm">
           <h1 className="font-display text-4xl tracking-tight">Set a new password</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {ready

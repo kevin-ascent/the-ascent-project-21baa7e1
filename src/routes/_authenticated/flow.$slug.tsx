@@ -320,7 +320,7 @@ function FlowRunner() {
 
   if (phase === "verse") {
     return (
-      <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <div className="min-h-screen text-foreground flex flex-col">
         <header className="px-6 py-5 flex items-center justify-between max-w-2xl mx-auto w-full">
           <button
             onClick={() => setPhase("questions")}
