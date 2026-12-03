@@ -12,13 +12,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Climb higher, together. Every step upward with Scripture as your guide.",
+          "Climb higher, together. Every step upward, with Scripture as your guide.",
       },
       { property: "og:title", content: "The Ascent — Men's Ministry, Life Church" },
       {
         property: "og:description",
         content:
-          "Climb higher, together. Every step upward with Scripture as your guide.",
+          "Climb higher, together. Every step upward, with Scripture as your guide.",
       },
       { property: "og:image", content: "https://lifechurchascent.org/og-image.jpg" },
       { property: "og:image:width", content: "1200" },
@@ -87,7 +87,7 @@ function Hero() {
         <p className="mt-8 max-w-xl text-lg text-summit md:text-xl drop-shadow-md">
           Climb higher, together.{" "}
           <br />
-          Every step upward with Scripture as your guide.
+          Every step upward, with Scripture as your guide.
         </p>
         <div className="mt-10 flex flex-wrap gap-4 justify-center">
           <a
