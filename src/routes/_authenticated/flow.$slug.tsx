@@ -18,6 +18,7 @@ type Question = {
   id: string;
   type: "text" | "textarea" | "select";
   prompt: string;
+  placeholder?: string;
   required?: boolean;
   options?: string[];
   interpolation_key?: string;
@@ -76,6 +77,8 @@ function normalizeQuestions(raw: unknown): Question[] {
 
       const id = str("id", "key", "slug", "name", "field") ?? `q${i + 1}`;
 
+      const placeholder = str("placeholder", "hint", "helper_text");
+
       const rawOptions = o.options ?? o.choices ?? o.values;
       const options = Array.isArray(rawOptions)
         ? rawOptions
@@ -122,6 +125,7 @@ function normalizeQuestions(raw: unknown): Question[] {
         id,
         type,
         prompt,
+        ...(placeholder ? { placeholder } : {}),
         ...(required !== undefined ? { required } : {}),
         ...(options ? { options } : {}),
         ...(show_if ? { show_if } : {}),
@@ -410,16 +414,29 @@ function FlowRunner() {
 
       <main className="flex-1 flex items-center px-6 py-12 max-w-2xl mx-auto w-full">
         <div className="w-full">
-          <h1 className="font-display text-2xl md:text-3xl leading-snug">{prompt}</h1>
+          <h1 className="font-display text-2xl md:text-3xl leading-snug">
+            {prompt}
+            {q.required === false && (
+              <span className="ml-2 align-middle text-xs font-normal uppercase tracking-widest text-muted-foreground">
+                Optional
+              </span>
+            )}
+          </h1>
 
           <div className="mt-8">
             {q.type === "text" && (
-              <Input value={value} onChange={(e) => handleChange(e.target.value)} autoFocus />
+              <Input
+                value={value}
+                onChange={(e) => handleChange(e.target.value)}
+                placeholder={q.placeholder}
+                autoFocus
+              />
             )}
             {q.type === "textarea" && (
               <Textarea
                 value={value}
                 onChange={(e) => handleChange(e.target.value)}
+                placeholder={q.placeholder}
                 rows={6}
                 autoFocus
                 className="text-base leading-relaxed"
